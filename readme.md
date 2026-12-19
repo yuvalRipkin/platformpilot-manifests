@@ -10,7 +10,7 @@ GitOps source of truth for the PlatformPilot EKS cluster. ArgoCD watches this re
 
 This repository defines the desired state of the EKS cluster in Git. No CD pipeline pushes manifests to the cluster directly. Instead, ArgoCD polls this repository on a short interval, computes the diff against the live cluster state, and applies changes automatically. The cluster state at any point is fully auditable from git history.
 
-Currently the repo manages the PlatformPilot operator: its Namespace, the `DevEnvironment` CRD, RBAC (Roles, ClusterRoles, bindings), metrics Service, and the controller Deployment. As PlatformPilot grows, additional workloads (platform addons, the RAG assistant) will be added here as separate ArgoCD Applications.
+Currently the repo manages the PlatformPilot operator: its Namespace, the `DevEnvironment` CRD, RBAC (Roles, ClusterRoles, bindings), metrics Service, and the controller Deployment. As PlatformPilot grows, additional workloads (platform addons, the [RAG service](https://github.com/yuvalRipkin/platformpilot-rag), which is built but not yet deployed through this repo) will be added here as separate ArgoCD Applications.
 
 ---
 
@@ -54,7 +54,7 @@ One ArgoCD Application is registered. It manages everything in `deploy/`: the `D
 
 ## App-of-apps
 
-This repo does not use the app-of-apps pattern yet. There is a single ArgoCD Application (`platformpilot-sync`) applied manually at bootstrap. As additional workloads are added (platform addons, a RAG assistant), the plan is to introduce a root Application that watches an `applications/` directory, with each file there pointing to a child workload. At that point the `argocd/` directory would become the root Application, and `deploy/` would become one of several child source paths.
+This repo does not use the app-of-apps pattern yet. There is a single ArgoCD Application (`platformpilot-sync`) applied manually at bootstrap. As additional workloads are added (platform addons, the RAG service), the plan is to introduce a root Application that watches an `applications/` directory, with each file there pointing to a child workload. At that point the `argocd/` directory would become the root Application, and `deploy/` would become one of several child source paths.
 
 ---
 
@@ -70,7 +70,7 @@ There is currently no environment separation in this repository. All changes mer
 
 ## Image tag updates
 
-The operator's CI pipeline (in [platformpilot-operator](https://github.com/yuvalRipkin/platformpilot)) handles image promotion:
+The operator's CI pipeline (in [platformpilot-operator](https://github.com/yuvalRipkin/platformpilot-operator)) handles image promotion:
 
 1. A push to `main` triggers GitHub Actions.
 2. The workflow builds the operator image and pushes it to ECR:
@@ -155,7 +155,7 @@ From this point ArgoCD polls `deploy/` on `main` and reconciles the cluster auto
 | **No sync waves** | CRD / RBAC / Deployment applied in one wave; potential ordering failures | Add `argocd.argoproj.io/sync-wave` annotations: CRD on wave 0, RBAC on wave 1, Deployment on wave 2 |
 | **No environment overlays** | Single environment; a bad commit affects production immediately | Add Kustomize `base/` + `overlays/dev/` and `overlays/staging/` with separate Applications |
 | **No secret management** | Secrets must be applied manually out-of-band | Integrate [External Secrets Operator](https://external-secrets.io/) backed by AWS Secrets Manager |
-| **No app-of-apps** | Each new workload requires manual ArgoCD registration | Introduce a root Application watching `applications/`; child Applications for operator, addons, RAG bot |
+| **No app-of-apps** | Each new workload requires manual ArgoCD registration | Introduce a root Application watching `applications/`; child Applications for operator, addons, RAG service |
 | **No ArgoCD notifications** | Sync failures and health degradations are silent | Configure `argocd-notifications` with a Slack or PagerDuty sink |
 | **No policy enforcement** | Nothing prevents direct `kubectl apply` bypassing GitOps | Add an OPA/Kyverno policy denying writes from non-ArgoCD service accounts in production namespaces |
 | **No AppProject** | Uses ArgoCD `default` project; no source or destination restrictions | Define a dedicated `AppProject` scoping this Application to its ECR source and EKS destination |
